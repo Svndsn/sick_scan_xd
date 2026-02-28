@@ -207,7 +207,8 @@ std::vector<paramEntryAscii> getParamList(TiXmlNode *paramList)
 
 
 bool LaunchParser::parseFile(std::string launchFileFullName, std::vector<std::string>& nameVec,
-    std::vector<std::string>& typeVec, std::vector<std::string>& valVec)
+  std::vector<std::string>& typeVec, std::vector<std::string>& valVec,
+  const std::map<std::string, std::string>& arg_overrides)
 {
   bool ret = false;
   ROS_INFO_STREAM("Try loading launchfile : " << launchFileFullName);
@@ -275,15 +276,36 @@ bool LaunchParser::parseFile(std::string launchFileFullName, std::vector<std::st
       nameVec.push_back(paramOrgList[j].getName());
       typeVec.push_back(paramOrgList[j].getType());
       valVec.push_back(paramOrgList[j].getValue());
-      if(valVec.back().substr(0, 6) == "$(arg ") // overwrite with default argument, f.e. name="hostname", type="string", value="$(arg hostname)"
+      std::string& param_value = valVec.back();
+      const std::string arg_token_prefix = "$(arg ";
+      size_t token_pos = 0;
+      while ((token_pos = param_value.find(arg_token_prefix, token_pos)) != std::string::npos)
       {
-        std::string default_arg_name = valVec.back().substr(6, valVec.back().length() - 1 - 6);
-        if (default_args.find(default_arg_name) != default_args.end())
+        size_t arg_name_start = token_pos + arg_token_prefix.size();
+        size_t arg_name_end = param_value.find(')', arg_name_start);
+        if (arg_name_end == std::string::npos)
         {
-          std::string default_arg_val = default_args[default_arg_name];
-          ROS_INFO_STREAM("LaunchParser::parseFile(" << launchFileFullName << "): name=\"" << nameVec.back() << "\", type=\""  << typeVec.back() << "\", value=\""  << valVec.back()
-            << "\" overwritten by default value \""  << default_arg_val << "\"");
-          valVec.back() = default_arg_val;
+          break;
+        }
+        std::string arg_name = param_value.substr(arg_name_start, arg_name_end - arg_name_start);
+        std::map<std::string, std::string>::const_iterator override_iter = arg_overrides.find(arg_name);
+        if (override_iter != arg_overrides.end())
+        {
+          param_value.replace(token_pos, arg_name_end - token_pos + 1, override_iter->second);
+          token_pos += override_iter->second.size();
+        }
+        else
+        {
+          std::map<std::string, std::string>::const_iterator default_iter = default_args.find(arg_name);
+          if (default_iter != default_args.end())
+          {
+            param_value.replace(token_pos, arg_name_end - token_pos + 1, default_iter->second);
+            token_pos += default_iter->second.size();
+          }
+          else
+          {
+            token_pos = arg_name_end + 1;
+          }
         }
       }
       ROS_INFO_STREAM("LaunchParser::parseFile(" << launchFileFullName << "): name=\"" << nameVec.back() << "\", type=\""  << typeVec.back() << "\", value=\""  << valVec.back() << "\"");

@@ -397,11 +397,55 @@ sick_scansegment_xd::RosMsgpackPublisher::RosMsgpackPublisher(const std::string&
 	rosGetParam(m_node, "custom_pointclouds", custom_pointclouds);
 	std::vector<std::string> custom_pointclouds_tokens;
   sick_scansegment_xd::util::parseVector(custom_pointclouds, custom_pointclouds_tokens, ' ');
+	std::string publish_frame_id = "";
+	rosDeclareParam(m_node, "publish_frame_id", publish_frame_id);
+	rosGetParam(m_node, "publish_frame_id", publish_frame_id);
 	for(int n = 0; n < custom_pointclouds_tokens.size(); n++)
 	{
 		std::string custom_pointcloud_cfg_str = "";
 		rosDeclareParam(m_node, custom_pointclouds_tokens[n], custom_pointcloud_cfg_str);
 		rosGetParam(m_node, custom_pointclouds_tokens[n], custom_pointcloud_cfg_str);
+		if (!publish_frame_id.empty())
+		{
+			const std::string arg_token = "$(arg publish_frame_id)";
+			size_t token_pos = 0;
+			bool replaced = false;
+			while ((token_pos = custom_pointcloud_cfg_str.find(arg_token, token_pos)) != std::string::npos)
+			{
+				custom_pointcloud_cfg_str.replace(token_pos, arg_token.size(), publish_frame_id);
+				token_pos += publish_frame_id.size();
+				replaced = true;
+			}
+			if (replaced)
+			{
+				ROS_INFO_STREAM("CustomPointCloudConfiguration(" << custom_pointclouds_tokens[n]
+					<< "): resolved $(arg publish_frame_id) to \"" << publish_frame_id << "\"");
+			}
+			std::vector<std::string> cfg_tokens;
+			sick_scansegment_xd::util::parseVector(custom_pointcloud_cfg_str, cfg_tokens, ' ');
+			bool frameid_overridden = false;
+			for (size_t token_idx = 0; token_idx < cfg_tokens.size(); token_idx++)
+			{
+				if (cfg_tokens[token_idx].compare(0, 8, "frameid=") == 0)
+				{
+					cfg_tokens[token_idx] = "frameid=" + publish_frame_id;
+					frameid_overridden = true;
+				}
+			}
+			if (frameid_overridden)
+			{
+				std::stringstream cfg_stream;
+				for (size_t token_idx = 0; token_idx < cfg_tokens.size(); token_idx++)
+				{
+					if (token_idx > 0)
+						cfg_stream << " ";
+					cfg_stream << cfg_tokens[token_idx];
+				}
+				custom_pointcloud_cfg_str = cfg_stream.str();
+				ROS_INFO_STREAM("CustomPointCloudConfiguration(" << custom_pointclouds_tokens[n]
+					<< "): frameid overridden to \"" << publish_frame_id << "\"");
+			}
+		}
 		CustomPointCloudConfiguration custom_pointcloud_cfg(custom_pointclouds_tokens[n], custom_pointcloud_cfg_str);
 		if (custom_pointcloud_cfg.publish())
 		{

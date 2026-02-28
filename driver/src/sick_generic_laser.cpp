@@ -90,6 +90,7 @@
 
 #include <math.h>
 #include <mutex>
+#include <map>
 #include <string>
 #include <stdio.h>
 #include <stdlib.h>
@@ -393,6 +394,19 @@ bool parseLaunchfileSetParameter(rosNodePtr nhPriv, int argc, char **argv)
   std::string tag;
   std::string val;
   int launchArgcFileIdx = -1;
+  std::map<std::string, std::string> arg_overrides;
+  for (int n = 1; n < argc; n++)
+  {
+    std::string argv_str = argv[n];
+    if (argv_str == "--ros-args")
+    {
+      break;
+    }
+    if (getTagVal(argv_str, tag, val))
+    {
+      arg_overrides[tag] = val;
+    }
+  }
   for (int n = 1; n < argc; n++)
   {
     std::string extKey = ".launch";
@@ -402,7 +416,7 @@ bool parseLaunchfileSetParameter(rosNodePtr nhPriv, int argc, char **argv)
       launchArgcFileIdx = n;
       std::vector<std::string> tagList, typeList, valList;
       LaunchParser launchParser;
-      bool ret = launchParser.parseFile(argv_str, tagList, typeList, valList);
+      bool ret = launchParser.parseFile(argv_str, tagList, typeList, valList, arg_overrides);
       if (ret == false)
       {
         ROS_INFO_STREAM("Cannot parse launch file (check existence and content): >>>" << argv_str << "<<<\n");

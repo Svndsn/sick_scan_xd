@@ -6,6 +6,7 @@
 #ifndef SICK_SCAN_BASE_LAUNCHPARSER_H
 #define SICK_SCAN_BASE_LAUNCHPARSER_H
 
+#include <map>
 #include <string>
 #include <vector>
 
@@ -15,7 +16,8 @@ public:
   LaunchParser()
   {};
   bool parseFile(std::string launchFileFullName, std::vector<std::string>& nameVec,
-                               std::vector<std::string>& typeVec, std::vector<std::string>& valVec);
+                               std::vector<std::string>& typeVec, std::vector<std::string>& valVec,
+                               const std::map<std::string, std::string>& arg_overrides = std::map<std::string, std::string>());
 };
 
 
